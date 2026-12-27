@@ -1,4 +1,5 @@
 import './style.css'
+import './lib/narrow.js'
 import { register, start, navigate } from './router.js'
 import { Home } from './pages/Home.js'
 import { DomainGraph } from './pages/DomainGraph.js'
@@ -8,6 +9,7 @@ import { Settings } from './pages/Settings.js'
 import { Login } from './pages/Login.js'
 import { Signup } from './pages/Signup.js'
 import { checkAuth, setToken } from './services/auth.js'
+import { registerServiceWorker } from './lib/offline.js'
 
 const app = document.getElementById('app')
 
@@ -53,3 +55,4 @@ register('/auth/callback', async (params) => {
 })
 
 start()
+registerServiceWorker()

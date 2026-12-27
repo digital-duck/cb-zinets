@@ -44,6 +44,13 @@ Mirrors `~/projects/digital-duck/concept-book`. Key differences:
 - Extra script: `scripts/zinets_to_graph.py` (DB → graph.yaml + graph.html + catalog.json in one step)
 - DB source: `~/projects/Proj-ZiNets/zinets_vis/dev_pg/backend/zinets_cache.sqlite`
 
+## Phone and offline reading
+
+- `src/lib/narrow.js` is the only definition of the phone breakpoint; it sets `cb-narrow` on `<html>`. `DomainGraph.js` shows one view at a time (`data-view` graph/read); `GraphViewer.js` wraps the graph into short rows. Mark backend-only controls `cb-author-only`, phone-only ones `cb-narrow-only`.
+- Offline is per language: `src/lib/offline.js` saves the graphs, phrase books and shared character pages (`concepts/`) of the current language only. `src/sw.js` serves `domains/` and `concepts/` network first and the app from its saved copy.
+- `scripts/vite-site.mjs` runs at the end of `vite build`: vendors MathJax, Mermaid, vis-network and hanzi-writer into `dist/vendor/`, fails on any other third-party script, writes `dist/sw.js`. The stroke-order animation still needs a network (its stroke data is fetched at run time).
+- `npm run test:mobile` builds (with the `postbuild` model filter) and checks layout, scripts and offline in headless Chromium. Design: change `add-mobile-reading` in the `cb-zinets` graph-store store.
+
 ## Domain directory layout
 
 ```

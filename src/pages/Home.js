@@ -1,6 +1,8 @@
 import { Header } from '../components/Header.js'
 import { navigate } from '../router.js'
 import { loadCatalog, matchesQuery } from '../data/catalog.js'
+import { HomeTools } from '../components/HomeTools.js'
+import { isNarrow } from '../lib/narrow.js'
 
 // Concept entries whose name is the phrase itself (not a character/primitive)
 function _isPhraseConcept(c) {
@@ -98,6 +100,7 @@ export function Home(container) {
   container._renderKey = Symbol()
   const renderKey = container._renderKey
   container.appendChild(Header())
+  container.appendChild(HomeTools())
 
   const main = document.createElement('main')
   main.className = 'cb-home cb-phrase-home'
@@ -109,14 +112,13 @@ export function Home(container) {
       <div class="cb-phrase-input-row">
         <input
           id="cb-phrase-input"
-          class="cb-phrase-input"
+          class="cb-phrase-input cb-author-only"
           type="text"
           placeholder="例如：不见不散"
           value=""
           autocomplete="off"
-          autofocus
         />
-        <button id="cb-phrase-btn" class="cb-phrase-btn">Build Concept Graph</button>
+        <button id="cb-phrase-btn" class="cb-phrase-btn cb-author-only">Build Concept Graph</button>
         <input id="cb-home-search" class="cb-home-search cb-home-search--inline" type="text" placeholder="Search phrases or pinyin…" autocomplete="off" />
       </div>
       <div id="cb-phrase-error" class="cb-phrase-error" style="display:none"></div>
@@ -145,6 +147,7 @@ export function Home(container) {
   container.appendChild(footer)
 
   const input = main.querySelector('#cb-phrase-input')
+  if (!isNarrow()) input.focus() // a phone's keyboard would cover the list
   const btn = main.querySelector('#cb-phrase-btn')
   const errEl = main.querySelector('#cb-phrase-error')
 

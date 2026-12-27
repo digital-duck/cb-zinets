@@ -41,7 +41,7 @@ export function Header({ domainName = '' } = {}) {
 
   const nav = document.createElement('nav')
   nav.className = 'cb-header__nav'
-  nav.innerHTML = `<a href="#/graph">Graph</a> <a href="#/resources">Resources</a> <a href="#/settings">${t('nav.settings')}</a> <a href="#/about">About</a>`
+  nav.innerHTML = `<a href="#/graph" class="cb-author-only">Graph</a> <a href="#/resources">Resources</a> <a href="#/settings" class="cb-author-only">${t('nav.settings')}</a> <a href="#/about">About</a>`
   topRow.appendChild(nav)
 
   topRow.appendChild(LanguagePicker())
