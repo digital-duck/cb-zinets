@@ -1,3 +1,4 @@
+import site from './scripts/vite-site.mjs'
 import { defineConfig } from 'vite'
 import { fileURLToPath } from 'node:url'
 import fs from 'node:fs'
@@ -32,6 +33,8 @@ const API_PORT = localEnv.API_PORT || process.env.API_PORT || '8010'
 const DEV_PORT = parseInt(localEnv.DEV_PORT || process.env.DEV_PORT || '5173', 10)
 
 export default defineConfig({
+  // site: self-contained, installable dist/ (see scripts/vite-site.mjs)
+  plugins: [site()],
   base: `/${repoName}/`,
   server: {
     port: DEV_PORT,

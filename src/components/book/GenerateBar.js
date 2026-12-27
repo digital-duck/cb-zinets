@@ -12,6 +12,7 @@
 import { LANGUAGES } from '../LanguagePicker.js'
 import { bookRel, canonicalConceptRel as conceptRel } from '../../lib/paths.js'
 import { clearCache as clearContentCache } from '../../lib/contentExists.js'
+import { isNarrow } from '../../lib/narrow.js'
 
 // A single-hanzi target (any node id that isn't a "phrase_"-prefixed
 // application, per cb-zinets' own node-id convention) generated on its own
@@ -40,7 +41,7 @@ const _MODELS = [
 // top of the panel), `logWrap` is the Generate log panel (mount at the
 // *bottom* of the panel, below the content — matching the other cb-*
 // concept-books — since it's shown/hidden independently of the row).
-export function makeGenerateBar(domainId, targets, { level = 'intro', lang = 'en', onDone, onViewChange, onRefresh } = {}) {
+export function makeGenerateBar(domainId, targets, { level = 'intro', lang = 'en', onDone, onViewChange, onRefresh, models = null, languages = null } = {}) {
   const bar = document.createElement('div')
   bar.className = 'cb-gen-bar cb-gen-bar__row'
 
@@ -70,6 +71,13 @@ export function makeGenerateBar(domainId, targets, { level = 'intro', lang = 'en
     modelSel.appendChild(opt)
   })
   bar.appendChild(modelSel)
+  // On a phone, offer only the models this phrase has pages for (Generate is
+  // not available there, so an empty choice would lead nowhere).
+  if (isNarrow() && models?.length) {
+    ;[...modelSel.options].forEach(o => { if (!models.includes(o.value)) o.remove() })
+    if (!models.includes(modelSel.value)) modelSel.value = models.includes('sonnet') ? 'sonnet' : models[0]
+    modelSel.classList.toggle('cb-single', modelSel.options.length < 2)
+  }
 
   const langSel = document.createElement('select')
   langSel.className = 'cb-gen-bar__select'
@@ -81,6 +89,11 @@ export function makeGenerateBar(domainId, targets, { level = 'intro', lang = 'en
     langSel.appendChild(opt)
   })
   bar.appendChild(langSel)
+  if (isNarrow() && languages?.length) {
+    ;[...langSel.options].forEach(o => { if (!languages.includes(o.value)) o.remove() })
+    if (!languages.includes(langSel.value)) langSel.value = languages.includes('en') ? 'en' : languages[0]
+    langSel.classList.toggle('cb-single', langSel.options.length < 2)
+  }
 
   if (onViewChange) {
     modelSel.addEventListener('change', () => onViewChange(modelSel.value, langSel.value))
@@ -89,7 +102,7 @@ export function makeGenerateBar(domainId, targets, { level = 'intro', lang = 'en
 
   const refreshBtn = document.createElement('button')
   refreshBtn.type = 'button'
-  refreshBtn.className = 'cb-book-pane__refresh'
+  refreshBtn.className = 'cb-book-pane__refresh cb-author-only'
   refreshBtn.title = 'Refresh — re-check for content that just finished generating'
   refreshBtn.textContent = '🔄'
   if (onRefresh) refreshBtn.addEventListener('click', onRefresh)
@@ -97,13 +110,13 @@ export function makeGenerateBar(domainId, targets, { level = 'intro', lang = 'en
 
   const genBtn = document.createElement('button')
   genBtn.type = 'button'
-  genBtn.className = 'cb-btn cb-btn--primary'
+  genBtn.className = 'cb-btn cb-btn--primary cb-author-only'
   genBtn.textContent = 'Generate'
   genBtn.disabled = true
   bar.appendChild(genBtn)
 
   const skipCacheLbl = document.createElement('label')
-  skipCacheLbl.className = 'cb-gen-bar__skip-cache'
+  skipCacheLbl.className = 'cb-gen-bar__skip-cache cb-author-only'
   const skipCacheChk = document.createElement('input')
   skipCacheChk.type = 'checkbox'
   skipCacheLbl.appendChild(skipCacheChk)
@@ -112,7 +125,7 @@ export function makeGenerateBar(domainId, targets, { level = 'intro', lang = 'en
 
   const pdfBtn = document.createElement('button')
   pdfBtn.type = 'button'
-  pdfBtn.className = 'cb-btn cb-gen-bar__pdf-btn'
+  pdfBtn.className = 'cb-btn cb-gen-bar__pdf-btn cb-author-only'
   pdfBtn.textContent = 'Export PDF'
   pdfBtn.disabled = true
   bar.appendChild(pdfBtn)

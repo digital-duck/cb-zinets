@@ -6,6 +6,9 @@ import { makeGenerateBar } from '../components/book/GenerateBar.js'
 import { canonicalConceptRel as conceptRel, bookRel } from '../lib/paths.js'
 import { getContentLang } from './Settings.js'
 import { parseLevelLang, parseModel, conceptFromFile } from '../components/book/content.js'
+import { isNarrow } from '../lib/narrow.js'
+import { t } from '../i18n.js'
+import { parseVariant } from '../lib/paths.js'
 
 // The consolidated Graph-IDE page: graph on the left, generated content on
 // the right, replacing the old separate Graph (`/domain/:id`) and Content
@@ -40,6 +43,7 @@ export async function DomainGraph(container, { id, file: initialFile } = {}) {
 
   // Inner page wrapper — keeps layout styles off the shared #app container
   const page = document.createElement('div')
+  page.className = 'cb-domain-page'
   page.style.cssText = 'display:flex;flex-direction:column;height:100vh;overflow:hidden'
   container.appendChild(page)
 
@@ -164,6 +168,7 @@ export async function DomainGraph(container, { id, file: initialFile } = {}) {
 
   layout.append(left, gutter, right)
   page.appendChild(layout)
+  page.appendChild(_viewBar(layout, abortController.signal))
   _wireResize(gutter, left, layout, abortController.signal)
 
   let genBar = null
@@ -175,8 +180,16 @@ export async function DomainGraph(container, { id, file: initialFile } = {}) {
     // left Generate/Export PDF permanently disabled for any primitive node,
     // even when it already had generated content sitting right there.
     const targets = e.detail.concepts || []
+    // The models and languages this phrase has pages for (`default` is only
+    // another name for one of the models).
+    const have = { models: new Set(), languages: new Set() }
+    ;[...(domain.books || []), ...(domain.generated_concepts || [])].forEach(x => {
+      const v = x.file && parseVariant(x.file)
+      if (v && v.model !== 'default') { have.models.add(v.model); have.languages.add(v.language) }
+    })
     genBar = makeGenerateBar(id, targets, {
       level, lang,
+      models: [...have.models], languages: [...have.languages],
       onDone: relPath => panel.openFile(relPath),
       // The bar's own Model/Language selects are the single control row for
       // the whole panel (see GenerateBar.js) — changing either re-resolves
@@ -226,6 +239,43 @@ export async function DomainGraph(container, { id, file: initialFile } = {}) {
     panel.openFile(file)
     genBar?.setTarget(nodeId)
   }, { signal: abortController.signal })
+}
+
+// Phone layout: one view at a time (graph / read), chosen by
+// layout.dataset.view — both panes stay mounted and style.css shows one. On
+// wide screens the attribute has no effect and the bar is hidden.
+//
+// Each switch pushes a history entry with the *same* URL, so the device's Back
+// button returns to the previous view; changing the hash instead would make
+// the router rebuild the page and lose the graph's selection.
+function _viewBar(layout, signal) {
+  const bar = document.createElement('nav')
+  bar.className = 'cb-view-bar cb-narrow-only'
+  const buttons = ['graph', 'read'].map(view => {
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.dataset.view = view
+    b.textContent = t(`view.${view}`)
+    b.addEventListener('click', () => go(view))
+    bar.appendChild(b)
+    return b
+  })
+
+  function show(view) {
+    layout.dataset.view = view
+    buttons.forEach(b => b.setAttribute('aria-current', String(b.dataset.view === view)))
+  }
+  function go(view) {
+    if (!isNarrow() || layout.dataset.view === view) return
+    history.pushState({ cbView: view }, '')
+    show(view)
+  }
+  history.replaceState({ cbView: 'graph' }, '')
+  show('graph')
+
+  window.addEventListener('popstate', e => show(e.state?.cbView || 'graph'), { signal })
+  window.addEventListener('cb:nodeSelected', () => go('read'), { signal })
+  return bar
 }
 
 // Drag the gutter to resize the graph/content split. Left panel gets an

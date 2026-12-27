@@ -64,15 +64,20 @@ const _MODEL_FALLBACKS = ['sonnet', 'gemma4', 'gemma3', 'gemma4_27b']
 export async function resolveContentUrl(domain, file, level, lang, model) {
   const fname = conceptFilename(file)
   if (domain) {
-    const url = buildUrl(domain, file, level, lang, model)
-    if (await contentExists(url)) return url
+    // A phrase's book is `phrase_X.html` in some languages and `book_phrase_X.html`
+    // in the rest, so look for both.
+    const files = fname.startsWith('phrase_') ? [file, file.replace(/[^/]+$/, `book_${fname}`)] : [file]
+    for (const f of files) {
+      const url = buildUrl(domain, f, level, lang, model)
+      if (await contentExists(url)) return url
 
-    // For book/phrase files (no canonical fallback), try other models in priority order.
-    if (!fname.startsWith('concept_')) {
-      for (const m of _MODEL_FALLBACKS) {
-        if (m === model) continue
-        const fallbackUrl = buildUrl(domain, file, level, lang, m)
-        if (await contentExists(fallbackUrl)) return fallbackUrl
+      // For book/phrase files (no canonical fallback), try other models in priority order.
+      if (!fname.startsWith('concept_')) {
+        for (const m of _MODEL_FALLBACKS) {
+          if (m === model) continue
+          const fallbackUrl = buildUrl(domain, f, level, lang, m)
+          if (await contentExists(fallbackUrl)) return fallbackUrl
+        }
       }
     }
   }

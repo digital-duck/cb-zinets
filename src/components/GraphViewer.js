@@ -1,4 +1,5 @@
 import { markKnown } from '../lib/contentExists.js'
+import { isNarrow } from '../lib/narrow.js'
 
 // Graph-only viewer for the consolidated Graph-IDE page (graph left, content
 // right — see pages/DomainGraph.js). Renders graph.html in an iframe with
@@ -99,7 +100,10 @@ export function GraphViewer(domain, { level = 'intro', lang = 'en' } = {}) {
     if (e.key === 'Enter') { e.preventDefault(); _doSearch() }
   })
   recenterBtn.addEventListener('click', () => {
-    try { frame.contentWindow?.reCenterGraph?.() } catch (_) {}
+    try {
+      if (isNarrow()) _fitNarrow(frame.contentWindow)
+      else frame.contentWindow?.reCenterGraph?.()
+    } catch (_) {}
   })
   const _ZOOM_MIN = 0.1
   const _ZOOM_MAX = 4
@@ -116,6 +120,32 @@ export function GraphViewer(domain, { level = 'intro', lang = 'en' } = {}) {
   }
   zoomInBtn.addEventListener('click', () => _zoom(1.25))
   zoomOutBtn.addEventListener('click', () => _zoom(0.8))
+
+  // graph.html's own node positions, kept while the phone layout is on.
+  let widePositions = null
+
+  // Switch the graph between its own layout and the phone one.
+  function _arrange() {
+    try {
+      const win = frame.contentWindow
+      const net = win?.__cb_network
+      if (!net) return
+      const narrow = isNarrow()
+      win.document.documentElement.classList.toggle('cb-narrow', narrow)
+      if (narrow) {
+        widePositions ??= net.getPositions()
+        net.redraw() // measures the nodes with their current labels
+        _wrapTiers(net, widePositions)
+        _fitNarrow(win)
+      } else if (widePositions) {
+        Object.entries(widePositions).forEach(([id, { x, y }]) => net.moveNode(id, x, y))
+        widePositions = null
+        net.setSize('100%', '100%')
+        net.fit({ animation: false })
+      }
+    } catch (_) { /* graph not loaded yet */ }
+  }
+  window.addEventListener('cb:narrowChanged', _arrange)
 
   frame.addEventListener('load', () => {
     try {
@@ -143,6 +173,11 @@ export function GraphViewer(domain, { level = 'intro', lang = 'en' } = {}) {
       // ── 3. Hide the learning-path/explanation chrome + in-iframe recenter
       // button (superseded by the top bar above), relay out Notes ──
       _injectLayout(frame.contentDocument)
+
+      // ── 3b. Phone layout, after graph.html's own first-draw layout (its
+      // `once` handler was registered first, so it also runs first) ──
+      win.__cb_network.once('afterDrawing', _arrange)
+      win.__cb_network.redraw()
 
       // ── 4. Apply graph layout preference (runs after vis.js afterDrawing) ──
       if (_graphLayout === 'hierarchical' && win.network) {
@@ -178,6 +213,56 @@ export function GraphViewer(domain, { level = 'intro', lang = 'en' } = {}) {
   }
 
   return el
+}
+
+// graph.html puts each tier on one long row, which is unreadable at phone
+// width. Split every tier into rows of at most three, tiers still in order.
+const _PER_ROW = 3
+function _wrapTiers(net, positions) {
+  const tiers = new Map()
+  Object.entries(positions).forEach(([id, { x, y }]) => tiers.set(y, [...(tiers.get(y) || []), { id, x }]))
+  const GAP = 14
+  let top = 0
+  ;[...tiers.keys()].sort((a, b) => a - b).forEach(key => {
+    const nodes = tiers.get(key).sort((a, b) => a.x - b.x).map(({ id }) => {
+      const b = net.getBoundingBox(id)
+      return { id, w: b.right - b.left, h: b.bottom - b.top }
+    })
+    const rows = Math.ceil(nodes.length / _PER_ROW)
+    for (let r = 0; r < rows; r++) {
+      // Even rows (4 nodes → 2 + 2, not 3 + 1).
+      const row = nodes.splice(0, Math.ceil(nodes.length / (rows - r)))
+      const height = Math.max(...row.map(n => n.h))
+      let x = -(row.reduce((sum, n) => sum + n.w, 0) + GAP * (row.length - 1)) / 2
+      row.forEach(n => {
+        net.moveNode(n.id, x + n.w / 2, top + height / 2)
+        x += n.w + GAP
+      })
+      top += height + 24
+    }
+    top += 12
+  })
+}
+
+// Fit the whole graph, but never so small that labels can't be read: a graph
+// too tall for that starts at the top and the reader drags down.
+const _MIN_SCALE = 0.8
+function _fitNarrow(win) {
+  const net = win?.__cb_network
+  const box = win?.document.getElementById('graph-container')
+  if (!net || !box) return
+  net.setSize('100%', '100%')
+  net.redraw()
+  const boxes = win.__cb_RAW.nodes.map(n => net.getBoundingBox(n.id))
+  const left = Math.min(...boxes.map(b => b.left)) - 8
+  const right = Math.max(...boxes.map(b => b.right)) + 8
+  const top = Math.min(...boxes.map(b => b.top)) - 8
+  const bottom = Math.max(...boxes.map(b => b.bottom)) + 8
+  const byWidth = box.clientWidth / (right - left)
+  const byHeight = box.clientHeight / (bottom - top)
+  const scale = Math.min(byWidth, Math.max(byHeight, _MIN_SCALE), 1.2)
+  const y = byHeight >= scale ? (top + bottom) / 2 : top + box.clientHeight / 2 / scale
+  net.moveTo({ position: { x: (left + right) / 2, y }, scale, animation: false })
 }
 
 // ── Layout: hide path/explain panels + in-iframe recenter button, split
@@ -219,6 +304,9 @@ function _injectLayout(doc) {
       transition: background 0.15s;
     }
     .cb-notes-gutter:hover, .cb-notes-gutter:active { background: #60a5fa; }
+    /* Phone layout: the graph gets the full height (set by _arrange()). */
+    .cb-narrow #notes-sidebar, .cb-narrow .cb-notes-gutter { display: none !important; }
+    .cb-narrow #graph-panel { flex: 1 1 100% !important; }
   `
   doc.head.appendChild(style)
 

@@ -8,11 +8,16 @@
     "build": "vite build",
     "postbuild": "node scripts/filter-published-models.js",
     "preview": "vite preview",
-    "deploy": "npm run build && gh-pages -d dist --no-history --add --dotfiles"
+    "deploy": "npm run build && gh-pages -d dist --no-history --add --dotfiles",
+    "test:mobile": "npm run build && node scripts/test_mobile.mjs"
   },
   "devDependencies": {
     "gh-pages": "^6.0.0",
+    "hanzi-writer": "^3.7.3",
+    "mathjax": "3.2.2",
+    "mermaid": "11.17.2",
     "playwright": "^1.63.0",
+    "vis-network": "9.1.9",
     "vite": "^5.4.0"
   }
 }
