@@ -1,3 +1,4 @@
+import { isNarrow } from '../../lib/narrow.js'
 // Variant parsing, content-URL resolution, and iframe plumbing for the
 // Book Content page. Extracted from pages/BookContent.js (né BookPage.js).
 import { parseVariant, variantHtmlDir, canonicalConceptRel } from '../../lib/paths.js'
@@ -94,7 +95,26 @@ export function hideTocInFrame(frame) {
     const doc = frame.contentDocument
     if (!doc) return
     const style = doc.createElement('style')
-    style.textContent = 'nav.toc { display: none !important; } .page { grid-template-columns: 1fr !important; max-width: none !important; width: 100% !important; } article, .content, main { max-width: none !important; } h1.book-title + section > h2:first-child { display: none !important; }'
+    // One reading column for every book (same as the other cb-* sites): pages
+    // made from the book template have a sidebar, 64px side padding and a 2rem
+    // title that repeats as a heading.
+    style.textContent = `
+      nav.toc{display:none!important}
+      .page{display:block!important;max-width:780px!important;margin:0 auto!important;padding:40px 32px!important;width:auto!important}
+      .page main,article,.content,main{padding:0!important;max-width:none!important}
+      h1.book-title{font-size:1.45rem!important;margin:0 0 12px!important}
+      .subtitle{margin-bottom:24px!important}
+      .cb-narrow .page{padding:20px 16px!important}
+      .cb-narrow body{overflow-wrap:break-word}
+      .cb-narrow table,.cb-narrow pre{display:block;max-width:100%;overflow-x:auto}
+      .cb-narrow mjx-container{max-width:100%;overflow-x:auto;overflow-y:hidden}
+    `
     doc.head.appendChild(style)
+    doc.documentElement.classList.toggle('cb-narrow', isNarrow())
+    // The title repeats as later headings: hide the repeats.
+    const key = el => (el?.textContent || '').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase()
+    const heads = [...doc.querySelectorAll('h1.book-title, h2')]
+    const title = heads.find(h => h.matches('h1.book-title'))
+    if (title) heads.forEach(h => { if (h !== title && key(h) && key(h) === key(title)) h.style.display = 'none' })
   } catch (_) {}
 }
