@@ -247,3 +247,4 @@ db/*.sqlite3
 db/*.sqlite3.bak-*
 spl/.spl/memory.db
 spl/.spl/prompt_cache.db
+spl/cookbook/74_concept_book/logs-spl/
