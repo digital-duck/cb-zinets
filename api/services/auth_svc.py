@@ -125,22 +125,26 @@ def login_oauth_user(
 
 
 def signup_user(username: str, password: str, email: str | None = None) -> dict | None:
-    """Create a new viewer account. Returns None if username is taken."""
+    """Create a new account. Returns None if username is taken.
+
+    The first account ever created (empty cb_users) becomes admin; all others are viewers.
+    """
     con = _con()
     if con.execute("SELECT 1 FROM cb_users WHERE username = ?", (username,)).fetchone():
         con.close()
         return None
+    role = "admin" if con.execute("SELECT COUNT(*) FROM cb_users").fetchone()[0] == 0 else "viewer"
     user_id = str(uuid.uuid4())
     now = datetime.now(timezone.utc).isoformat()
     h, salt = hash_password(password)
     con.execute(
-        "INSERT INTO cb_users (id, username, email, role, password_hash, salt, created_at) VALUES (?,?,?,'viewer',?,?,?)",
-        (user_id, username, email or "", h, salt, now),
+        "INSERT INTO cb_users (id, username, email, role, password_hash, salt, created_at) VALUES (?,?,?,?,?,?,?)",
+        (user_id, username, email or "", role, h, salt, now),
     )
     token = _create_session(con, user_id)
     con.commit()
     con.close()
-    return {"id": user_id, "username": username, "role": "viewer", "token": token}
+    return {"id": user_id, "username": username, "role": role, "token": token}
 
 
 def logout(token: str) -> None:

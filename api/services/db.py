@@ -77,9 +77,9 @@ def _seed_admin(con: sqlite3.Connection) -> None:
     if existing > 0:
         return
     password = settings.admin_password
-    generated = password is None
-    if generated:
-        password = secrets.token_urlsafe(12)
+    if password is None:
+        return  # no CB_ADMIN_PASSWORD: leave empty so the first sign-up becomes admin
+    generated = False
     salt = secrets.token_hex(16)
     dk = hashlib.pbkdf2_hmac("sha256", password.encode(), salt.encode(), 200_000)
     con.execute(
